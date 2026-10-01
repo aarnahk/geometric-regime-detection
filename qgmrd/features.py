@@ -1,10 +1,4 @@
-"""Feature construction from a two-asset price frame.
-
-Mirrors the paper's raw feature set at a v0 level: log returns, 5/20-day
-rolling volatility, 5/20-day momentum, and a rolling cross-correlation
-between the two assets. The paper enriches these further with rolling
-statistics; that enrichment is a straightforward v1 extension.
-"""
+"""Features: log returns, 5/20-day vol and momentum, plus a cross-asset term."""
 
 from __future__ import annotations
 
@@ -19,11 +13,7 @@ from qgmrd.multiasset import (
 
 
 def build_features(prices: pd.DataFrame) -> pd.DataFrame:
-    """Return a feature DataFrame from a (T, 2) price frame.
-
-    ``prices`` columns are treated as the two assets (e.g. SPY, DIA).
-    Rows with NaNs from the rolling windows are dropped.
-    """
+    """11 features from a two-column price frame; rolling-window NaN rows dropped."""
     if prices.shape[1] != 2:
         raise ValueError("build_features expects exactly two price columns")
 
@@ -45,23 +35,10 @@ def build_features(prices: pd.DataFrame) -> pd.DataFrame:
 def build_features_multiasset(
     prices: pd.DataFrame, aggregate: str = "AR", corr_window: int = CORR_WINDOW
 ) -> pd.DataFrame:
-    """k-asset feature frame for the multi-asset panel (Task 3).
+    """Multi-asset features (Task 3): per-asset return and 20-day vol, plus one aggregate.
 
-    A SEPARATE builder from ``build_features`` so the validated 2-asset pipeline
-    (and every SPY/DIA result) is untouched -- the versioned-break discipline.
-
-    Curated per-asset features are **log return and 20-day volatility only** (the
-    a-priori "option 1" curation), plus ONE cross-asset aggregate. For k assets
-    that is ``k*2 + 1`` features -- 9 at k=4, near the validated pipeline's 11 and
-    well under the p=8 PCA cap, so PCA keeps nearly everything. The curation is
-    theoretical (drop the 5-day and momentum features as least regime-informative),
-    fixed a priori, never tuned against |d|.
-
-    ``aggregate`` is the cross-asset scalar chosen by the pre-registered
-    degeneracy diagnostic (``scripts/multiasset_aggregate_diagnostic.py``):
-    ``"AR"`` (absorption ratio, the selected default) or ``"MC"`` (sign-aligned
-    mean pairwise correlation). The 5/20-day momentum and 5-day vol features of
-    the 2-asset builder are intentionally omitted.
+    Kept separate so SPY/DIA results are untouched. Curation fixed a priori.
+    ``aggregate``: "AR" (absorption ratio, the pre-registered pick) or "MC" (mean pairwise corr).
     """
     if prices.shape[1] < 2:
         raise ValueError("build_features_multiasset expects at least two assets")

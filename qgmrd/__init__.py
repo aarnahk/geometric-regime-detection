@@ -1,11 +1,5 @@
-"""Quantum-Geometric Market Regime Detection (v0).
-
-A minimal, honest reproduction of the QCML geometric-observable pipeline
-(Hammond 2026, arXiv:2605.17117) restricted to the two observables that
-fall out of a single eigendecomposition per timestep: spectral entropy and
-reduced-density-matrix purity. Berry-phase rate and the QFI/Cramer-Rao
-framing are deferred to v1/v2 (see README roadmap).
-"""
+"""Quantum-Geometric Market Regime Detection: a reproduction and SLD extension of
+Hammond 2026 (arXiv:2605.17117). See README."""
 
 from .operators import random_hermitian_operators
 from .embedding import error_hamiltonian, ground_state

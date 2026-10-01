@@ -1,12 +1,8 @@
-"""v2 observable channels over a time series of feature vectors.
+"""Channel time series over feature rows.
 
-berry_phase_rate_series : |F_01(x_t) - F_01(x_{t-1})| (paper Eq. 5), Berry
-                          curvature in the top two PCA directions via the
-                          gauge-invariant plaquette.
-qfi_logdet_series       : log pseudo-det of the QFI matrix at each t
-                          (the paper's 'QFI Determinant' channel, Table 5).
-ground_energy_series    : E_0(x_t), the cheapest detector in the paper
-                          (Sec. 6.3) - one eigendecomposition per step.
+``berry_phase_rate_series`` : |F_01(x_t) - F_01(x_{t-1})| (paper Eq. 5).
+``qfi_logdet_series``       : log pseudo-det of the QFI matrix (paper Table 5).
+``ground_energy_series``    : E_0(x_t) (paper Sec. 6.3).
 """
 
 from __future__ import annotations

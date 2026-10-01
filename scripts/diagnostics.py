@@ -1,10 +1,6 @@
-"""Harness diagnostics: two positive controls + five bug checks.
+"""Harness diagnostics: positive controls, synthetic crises, and bug checks.
 
-Runs realized volatility and an end-to-end synthetic crisis through the real
-pipeline (does the harness detect anything at all?), plus checks for HMM
-convergence, mask alignment, smoothing width, normalization drift, and NaNs. Also
-the provenance record for how the panel's count statistic was selected -- on the
-control alone, with the geometric channels untouched. Full writeup: see README.
+Also records how the count statistic was chosen (on the control alone).
 
     python scripts/diagnostics.py
 """
@@ -69,11 +65,7 @@ def head(n, title: str) -> None:
 
 
 # --------------------------------------------------------------------------
-# A vectorised causal_zscore, verified identical to the production one.
-#
-# The w-ablation needs the z-score recomputed 4 x 8 x 15 times; the reference
-# implementation is an O(T^2) Python loop. This reproduces it exactly, and the
-# equality assertion below is itself one of the bug checks.
+# Vectorised causal_zscore for the w-ablation; asserted equal to production.
 # --------------------------------------------------------------------------
 
 def fast_causal_zscore(raw: np.ndarray, w: int = ZS_W, m: int = ZS_M) -> np.ndarray:
@@ -91,13 +83,7 @@ def fast_causal_zscore(raw: np.ndarray, w: int = ZS_W, m: int = ZS_M) -> np.ndar
 # --------------------------------------------------------------------------
 
 def instrumented_hmm(returns: np.ndarray, fit_mask: np.ndarray) -> dict:
-    """Refit the causal HMM with the SAME seed/params, exposing convergence.
-
-    causal_eval.hmm_high_variance_prob_causal does not return the model, so the
-    diagnostic refits deterministically and asserts the posterior matches. That
-    assertion is a check in its own right: it proves this replica is the same
-    computation the panel actually ran.
-    """
+    """Refit the causal HMM (same seed) to read convergence; asserts the posterior matches."""
     from hmmlearn.hmm import GaussianHMM
 
     r = np.nan_to_num(np.asarray(returns, dtype=float))
@@ -122,13 +108,7 @@ def instrumented_hmm(returns: np.ndarray, fit_mask: np.ndarray) -> dict:
 
 
 def build_panel(features, prices, ops, idx, label="real"):
-    """Per-crisis RAW channels (pre-z-score), cached so w can be re-ablated.
-
-    Same protocol as scripts/multi_crisis_panel.py: scaler + PCA + HMM fit only
-    on rows before the crisis cutoff, full timeline transformed through them.
-    Adds realized vol as an extra channel -- it needs no fitting, so it is the
-    same series for every crisis and isolates evaluation from embedding.
-    """
+    """Per-crisis raw channels (past-fit, as in the panel) plus realized vol, cached for the w-ablation."""
     returns = np.log(prices["SPY"]).diff().reindex(idx).values
     rv = (np.log(prices["SPY"]).diff().rolling(RV_WINDOW).std()
           .reindex(idx).values)
@@ -197,15 +177,7 @@ def report_null_table(results, channels, title, highlight=()):
 # --------------------------------------------------------------------------
 
 def synthetic_on_calendar(idx_prices, masks_union, seed=11):
-    """Synthetic SPY/DIA on the REAL calendar, spikes on the REAL crisis days.
-
-    Same generative model as qgmrd.data.synthetic_prices (elevated vol,
-    elevated cross-correlation, negative drift inside the crisis) but placed on
-    the actual trading dates so that crises.py, the past-fit preprocessing and
-    the null construction all run byte-for-byte unchanged. If the panel cannot
-    find a crisis THIS pipeline manufactured on ITS OWN dates, the defect is in
-    the evaluation code.
-    """
+    """``synthetic_prices``-style spikes placed on the real crisis dates, so the real pipeline runs unchanged."""
     rng = np.random.default_rng(seed)
     T = len(idx_prices)
     base_vol, base_corr, base_drift = 0.008, 0.30, 0.0003
@@ -225,14 +197,7 @@ def synthetic_on_calendar(idx_prices, masks_union, seed=11):
 
 def trend_matched_null(z, ret, crisis_mask, n_draws=TREND_MATCH_DRAWS,
                        seed=SEED, frac=TREND_MATCH_FRAC):
-    """Null (c): draw matched-length windows from the closest ``frac`` of
-    candidates by cumulative-return magnitude to the crisis window's own.
-
-    Tests "is this decline unusual among OTHER comparably-sized declines",
-    not "unusual among any random period" -- the persistence in null (a)/(b)
-    inflates the floor because ordinary declines aren't rare; conditioning on
-    decline size removes that inflation if it's the actual cause.
-    """
+    """Null (c): matched-length windows from the ``frac`` closest in cumulative return to the crisis."""
     z, ret = np.asarray(z, dtype=float), np.asarray(ret, dtype=float)
     finite = ~np.isnan(z)
     zf, rf = z[finite], ret[finite]
@@ -268,13 +233,7 @@ def trend_matched_null(z, ret, crisis_mask, n_draws=TREND_MATCH_DRAWS,
 
 
 def synthetic_grind_on_calendar(idx_prices, masks_union, seed=17, drift=-0.0020):
-    """Like ``synthetic_on_calendar`` but drift-ONLY: vol and corr untouched.
-
-    Isolates the slow-grind profile (2022: |d|=0.53 on vol, unremarkable) from
-    the vol-spike profile the other synthetic already covers. Default drift
-    matches ``synthetic_on_calendar``'s ``cri_drift`` -- known ground truth.
-    If nothing detects this, the ceiling is the harness, not the market.
-    """
+    """``synthetic_on_calendar`` with drift only (vol/corr untouched): a known slow decline."""
     rng = np.random.default_rng(seed)
     T = len(idx_prices)
     base_vol, base_corr, base_drift = 0.008, 0.30, 0.0003

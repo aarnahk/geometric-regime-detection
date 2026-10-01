@@ -1,11 +1,4 @@
-"""Null-model tests: does each channel clear its own noise floor?
-
-In an autocorrelated, heavy-tailed series any contiguous window separates from
-the rest by some amount for free; these two nulls measure that free lunch per
-channel. (a) random matched-length windows -- are the crisis DATES special?
-(b) circular shift -- is the ALIGNMENT to the crisis real? Runs on the causal
-z-scored series, per-channel floors never imported, BH-FDR over a pre-specified
-family, shift p-values floored at 1/(N_eff+1). Full results and caveats: README.
+"""Per-channel noise floors: (a) random matched-length windows, (b) circular shift.
 
     python scripts/null_model.py
 """

@@ -1,14 +1,4 @@
-"""The QCML error Hamiltonian and its ground state.
-
-For a feature vector x = (x_1, ..., x_p) and fixed Hermitian operators {A_k},
-
-    H(x) = (1/2) * sum_k (A_k - x_k I)^2                     (paper Eq. 1)
-
-The quasi-coherent state |psi(x)> is the ground state (lowest-eigenvalue
-eigenvector) of H(x). Because H is Hermitian we diagonalize with
-``np.linalg.eigh``, which returns real ascending eigenvalues and an
-orthonormal eigenbasis.
-"""
+"""Error Hamiltonian H(x) = (1/2) sum_k (A_k - x_k I)^2 (paper Eq. 1) and its ground state."""
 
 from __future__ import annotations
 
@@ -30,11 +20,7 @@ def error_hamiltonian(x: np.ndarray, ops: np.ndarray) -> np.ndarray:
 
 
 def ground_state(x: np.ndarray, ops: np.ndarray):
-    """Return (eigenvalues, ground_state_vector) for H(x).
-
-    eigenvalues : ascending real array of length n (the full spectrum).
-    ground_state_vector : complex unit vector, the lowest-energy eigenvector.
-    """
+    """(ascending eigenvalues, lowest-energy unit eigenvector) of H(x)."""
     H = error_hamiltonian(x, ops)
     evals, evecs = np.linalg.eigh(H)  # ascending
     return evals, evecs[:, 0]

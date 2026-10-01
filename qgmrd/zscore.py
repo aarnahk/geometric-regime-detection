@@ -1,9 +1,4 @@
-"""Causal expanding-window z-score (paper Algorithm 1).
-
-Smooth the raw observable with a trailing window of length w, then z-score
-each point against the mean and std of *strictly past* smoothed values. No
-future data enters the normalization, so the score is deployable in real time.
-"""
+"""Causal expanding-window z-score (paper Algorithm 1): smooth, then score against strictly past values."""
 
 from __future__ import annotations
 
@@ -11,14 +6,7 @@ import numpy as np
 
 
 def causal_zscore(raw: np.ndarray, w: int = 20, m: int = 60) -> np.ndarray:
-    """Return the causal z-scored series (NaN for t < m).
-
-    Parameters
-    ----------
-    raw : raw observable series, length T.
-    w   : trailing smoothing window.
-    m   : minimum history before scoring begins.
-    """
+    """Causal z-score with ``w``-day smoothing; NaN before ``m`` rows of history."""
     raw = np.asarray(raw, dtype=float)
     T = raw.shape[0]
 

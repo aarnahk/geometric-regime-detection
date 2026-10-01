@@ -1,9 +1,4 @@
-"""Pre-registered AR-vs-MC degeneracy diagnostic (Task 3).
-
-Decides the single cross-asset aggregate for the multi-asset panel on HELD-OUT
-calm data (2014), never on the evaluation crises: absorption ratio (AR) vs.
-sign-aligned mean pairwise correlation (MC), by a numeric rule fixed a priori.
-Result (AR selected; the k=4 degeneracy fear refuted): see README.
+"""Task 3: pre-registered AR-vs-MC pick on held-out calm 2014, never on the crises.
 
     python scripts/multiasset_aggregate_diagnostic.py
 """

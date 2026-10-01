@@ -1,16 +1,8 @@
 """Data sources.
 
-synthetic_prices : a self-contained two-asset series with an injected
-                   high-volatility, high-correlation crisis window, so the
-                   pipeline can be smoke-tested with no network access.
-
-load_prices     : THE loader for real data. Reads a pinned CSV snapshot so
-                   every README number is reproducible; fetches once if the
-                   snapshot is missing.
-
-load_yfinance   : raw network fetch. Do not call directly from analysis
-                   scripts -- results would drift between runs (see
-                   ``load_prices``). Requires ``pip install yfinance``.
+``synthetic_prices`` : two assets with an injected vol/corr crisis (offline smoke test).
+``load_prices``      : pinned SPY/DIA snapshot loader; use this for real data.
+``load_yfinance``    : raw fetch; don't call from analysis scripts (adjusted prices drift).
 """
 
 from __future__ import annotations
@@ -20,16 +12,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# Data is PINNED for reproducibility. Every real-data figure in the README was
-# computed from this window and this snapshot. `end` is exclusive.
+# Pinned window for every README number; `end` is exclusive.
 DATA_START = "2005-01-01"
 DATA_END = "2026-07-01"
 CACHE_PATH = Path(__file__).resolve().parent.parent / "data" / "spy_dia_close.csv"
 
-# Multi-asset panel (Task 3): a SECOND pinned snapshot, added alongside
-# the SPY/DIA one (never overwriting it, so existing results still reproduce).
-# UUP inception is 2007-02, so an all-columns frame starts ~2007 and the panel
-# drops the 2007 Quant Meltdown -- pre-registered as a 14-crisis panel.
+# Multi-asset snapshot (Task 3), separate from SPY/DIA. Starts 2007-03 (UUP), so 14 crises.
 MULTI_ASSET_TICKERS = ("SPY", "TLT", "UUP", "GLD")
 MULTI_ASSET_CACHE_PATH = (
     Path(__file__).resolve().parent.parent / "data" / "multi_asset_close.csv"
@@ -70,12 +58,7 @@ def crisis_mask(index: pd.DatetimeIndex, prices: pd.DataFrame,
 
 
 def load_yfinance(tickers=("SPY", "DIA"), start=DATA_START, end=DATA_END):
-    """Raw network fetch. Returns a close-price frame.
-
-    ``auto_adjust=True`` is passed EXPLICITLY rather than left to the yfinance
-    default, which has changed across versions -- an implicit default would
-    silently alter every number in this repo on a dependency bump.
-    """
+    """Raw close-price fetch. ``auto_adjust`` is explicit since yfinance's default has changed."""
     import yfinance as yf  # imported lazily; not needed for the synthetic demo
 
     data = yf.download(list(tickers), start=start, end=end,
@@ -87,21 +70,10 @@ def load_yfinance(tickers=("SPY", "DIA"), start=DATA_START, end=DATA_END):
 
 def load_prices(tickers=("SPY", "DIA"), start=DATA_START, end=DATA_END,
                 refresh=False):
-    """Pinned, reproducible price loader -- use this, not ``load_yfinance``.
+    """Read the pinned snapshot at ``CACHE_PATH``, fetching once if missing.
 
-    Reads the committed CSV snapshot at ``CACHE_PATH`` if present; otherwise
-    fetches once and writes it. Every real-data number in the README comes from
-    this snapshot.
-
-    Why a snapshot and not just a pinned ``end`` date: yfinance returns
-    dividend/split-adjusted closes, so each new distribution retroactively
-    rescales the ENTIRE price history. A pinned end date freezes the last row
-    but not the earlier ones, and Cohen's d compares a crisis window against
-    every other day -- so unpinned data quietly shifts every d, correlation,
-    and null floor in the repo between runs. Only a snapshot fixes that.
-
-    Pass ``refresh=True`` to deliberately re-pull and overwrite the snapshot
-    (expect numbers to move; re-run every script and update the README).
+    A snapshot, not just an end date, because adjusted closes rescale all history.
+    ``refresh=True`` re-pulls it; every README number will then move.
     """
     tickers = list(tickers)
     if CACHE_PATH.exists() and not refresh:
@@ -122,15 +94,7 @@ def load_prices(tickers=("SPY", "DIA"), start=DATA_START, end=DATA_END,
 
 def load_multi_asset_prices(tickers=MULTI_ASSET_TICKERS, start=DATA_START,
                             end=DATA_END, refresh=False):
-    """Pinned loader for the multi-asset panel snapshot (Task 3).
-
-    Same reproducibility contract as ``load_prices`` -- reads the committed
-    ``multi_asset_close.csv`` if present, else fetches once and writes it. Kept
-    separate from ``load_prices`` so the SPY/DIA snapshot is never disturbed.
-
-    The fetch drops any date lacking all ``tickers`` (via ``load_yfinance``), so
-    the frame begins when every asset exists (UUP inception, ~2007-02).
-    """
+    """``load_prices`` for the multi-asset snapshot (Task 3); starts when every ticker exists."""
     tickers = list(tickers)
     if MULTI_ASSET_CACHE_PATH.exists() and not refresh:
         close = pd.read_csv(MULTI_ASSET_CACHE_PATH, index_col="Date", parse_dates=True)

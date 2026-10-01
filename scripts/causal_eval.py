@@ -1,11 +1,4 @@
-"""Task 2: causal (past-fit) preprocessing evaluation (offline vs. causal |d|).
-
-Fits scaler/PCA/HMM only on rows before each crisis (past-only), transforms the
-full timeline through them, and re-scores Cohen's |d| so the preprocessing no
-longer "knows" where the crisis is. Closes Gap 1 (leaky preprocessing); Gap 2
-(scoring against future days) remains, so the causal column is still an offline
-event study, not real-time detection. Windows: qgmrd/crises.py (Table G.10 +/-10).
-Full writeup, caveats, and the offline->causal tables: see README.
+"""Task 2: offline vs. causal past-fit |d|. Closes Gap 1 only; still an event study.
 
     python scripts/causal_eval.py
 """
@@ -117,18 +110,7 @@ def d_table(channels: dict[str, np.ndarray], mask: np.ndarray) -> dict[str, floa
 
 def fit_divergence(global_scaler: StandardScaler, global_pca: PCA,
                    causal_scaler: StandardScaler, causal_pca: PCA) -> dict[str, float]:
-    """How far the past-fit scaler/PCA sits from the global fit.
-
-    Turns the "with thousands of pre-cutoff rows the past-fit nearly coincides
-    with the global fit" claim into measured numbers. NOTE these are the
-    *preprocessing-parameter* divergences; whether they survive into the
-    embedding is a separate question (see ``embedding_row_cosine`` -- the
-    L2 normalize after PCA can absorb scale differences).
-
-    Returns per-feature arrays (mean_rel, scale_rel) so the distribution and
-    which features diverge is visible, not just the max, plus per-component
-    |cos| between causal and global PCA axes (abs handles sign flips).
-    """
+    """Per-feature scaler divergence (mean_rel, scale_rel) and per-axis PCA |cos|, past-fit vs global."""
     gm, cm = global_scaler.mean_, causal_scaler.mean_
     gs, cs = global_scaler.scale_, causal_scaler.scale_
     mean_rel = np.abs(cm - gm) / np.maximum(np.abs(gm), 1e-12)
@@ -189,8 +171,7 @@ def main() -> None:
 
         div = fit_divergence(scaler, pca, sc, pc)
 
-        # signed row-wise cosine of the two embeddings (NOT abs: a PCA sign flip
-        # changes H(x) physically, so it is a real difference).
+        # signed, not abs: a PCA sign flip changes H(x)
         row_cos = np.sum(Xp_offline * Xp_causal, axis=1)  # both rows unit-norm
 
         print(f"\n### {name}  ({window}: {ctx['start'].date()} -> "

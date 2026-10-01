@@ -1,11 +1,6 @@
-"""v2 demo: all geometric channels vs the HMM baseline, plus the QFI report.
+"""Synthetic demo: 4g = F_Q check, a sample Cramer-Rao bound, and |d| for every channel.
 
     python scripts/run_demo_v2.py
-
-Prints (1) the Proposition 2 identity check (finite-difference metric vs
-perturbation-theory metric) and a sample Cramer-Rao bound, then (2) the
-Cohen's d table across all five channels and the HMM baseline on synthetic
-regime-switch data. Swap in load_yfinance for real SPY/DIA.
 """
 
 from __future__ import annotations

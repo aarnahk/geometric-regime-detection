@@ -1,28 +1,9 @@
-"""Classical baselines: the make-or-break test for SLD.
+"""Raw-feature classical baselines for SLD: same rolling-window change as
+``sld_qfi_time_series``, no quantum embedding.
 
-Two statistics, same rolling-window / day-over-day-change construction as
-``qgmrd.sld.sld_qfi_time_series``, but on the raw feature vectors directly,
-no quantum embedding. If SLD does not beat these with non-overlapping
-bootstrap CIs on Cohen's d, the "quantum" framing adds nothing measurable
-over a classical distributional-shift detector on the same inputs. Two
-baselines, not one, for the same reason the harness runs two null models
-everywhere else: a negative result on a single arbitrary baseline is weak
-evidence; failing both a parametric and a nonparametric one is not.
-
-``classical_bures_time_series``: Bures-Wasserstein distance between N(mu1,
-cov1) and N(mu2, cov2),
-
-    d^2 = |mu1 - mu2|^2 + Tr(cov1 + cov2 - 2 sqrtm(sqrtm(cov1) cov2 sqrtm(cov1)))
-
-the classical analog of the quantum Bures metric between density matrices:
-same functional form, no quantum machinery. Covariance is Ledoit-Wolf
-shrunk (data-driven intensity, no hand-picked constant) since the window is
-only 20 rows over up to 8 dims and the raw empirical covariance is
-near-singular.
-
-``mmd_time_series``: kernel two-sample MMD^2 (RBF, median-heuristic
-bandwidth) between the same two windows, fully nonparametric, no Gaussian
-assumption at all.
+``classical_bures_time_series`` : Bures-Wasserstein distance between Gaussian
+                                  fits (Ledoit-Wolf covariance).
+``mmd_time_series``             : RBF-kernel MMD^2, no Gaussian assumption.
 """
 
 from __future__ import annotations
@@ -33,8 +14,7 @@ from sklearn.covariance import LedoitWolf
 
 
 def _shrunk_cov(window: np.ndarray) -> np.ndarray:
-    """Ledoit-Wolf-shrunk covariance, keeping a 20-samples/<=8-dims window
-    comfortably invertible without a hand-picked shrinkage constant."""
+    """Ledoit-Wolf covariance; a 20-row window is near-singular otherwise."""
     return LedoitWolf().fit(window).covariance_
 
 
@@ -50,12 +30,7 @@ def bures_wasserstein_distance(
 
 
 def classical_bures_time_series(X: np.ndarray, window: int = 20) -> np.ndarray:
-    """Bures-Wasserstein distance between adjacent rolling windows of X.
-
-    At each t (t >= window): today's trailing `window`-row Gaussian fit vs.
-    yesterday's, the classical parallel to SLD's rho_t vs. rho_{t-1}. NaN
-    before `window` history exists, matching ``sld_qfi_time_series``.
-    """
+    """Bures-Wasserstein distance between today's and yesterday's window fits. NaN until ``window`` rows exist."""
     T = X.shape[0]
     out = np.full(T, np.nan)
     prev_mu, prev_cov = None, None
@@ -71,22 +46,9 @@ def classical_bures_time_series(X: np.ndarray, window: int = 20) -> np.ndarray:
 
 def _global_gamma(X: np.ndarray, causal_mask: np.ndarray = None,
                   sample_size: int = 400, seed: int = 0) -> float:
-    """Median-heuristic RBF bandwidth from a random subsample of ALL pairwise
-    distances in X, fixed once for the whole series.
+    """Median-heuristic RBF bandwidth, fixed once (per-window bandwidth mutes real shifts).
 
-    Recomputing the bandwidth fresh from each pair of adjacent (95%-
-    overlapping) windows was tried first and is wrong: right when a real
-    shift is happening, the local pooled sample already spans both regimes
-    internally, which inflates the local median distance and suppresses the
-    statistic's own sensitivity exactly when it matters. A bandwidth that
-    characterizes the data's overall scale, not the local window pair,
-    avoids that self-sabotage.
-
-    ``causal_mask``, if given, restricts the subsample to those rows (e.g.
-    the pre-cutoff rows a crisis's preprocessing was fit on). Without it,
-    this samples from the WHOLE series, including rows after the crisis
-    being scored, a real look-ahead leak in this one auxiliary parameter.
-    Callers inside the causal pipeline must pass it.
+    Causal callers must pass ``causal_mask`` (pre-cutoff rows); without it this leaks look-ahead.
     """
     pool = X if causal_mask is None else X[causal_mask]
     rng = np.random.default_rng(seed)
@@ -111,15 +73,7 @@ def _mmd2(a: np.ndarray, b: np.ndarray, gamma: float) -> float:
 
 def mmd_time_series(X: np.ndarray, window: int = 20,
                     causal_mask: np.ndarray = None) -> np.ndarray:
-    """MMD^2 between adjacent rolling windows of X, the nonparametric
-    counterpart to ``classical_bures_time_series`` (no Gaussian assumption).
-    Same construction: today's trailing window vs. yesterday's, at a
-    bandwidth fixed once from the whole series (see ``_global_gamma``).
-
-    ``causal_mask`` restricts bandwidth calibration to pre-cutoff rows; see
-    ``_global_gamma``. Pass the same pre-cutoff mask used to fit the rest of
-    the causal pipeline (e.g. ``raw_channels``'s ``hmm_fit``).
-    """
+    """MMD^2 between today's and yesterday's window. Pass the pipeline's pre-cutoff mask as ``causal_mask``."""
     gamma = _global_gamma(X, causal_mask=causal_mask)
     T = X.shape[0]
     out = np.full(T, np.nan)

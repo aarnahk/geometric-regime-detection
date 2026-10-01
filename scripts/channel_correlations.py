@@ -1,8 +1,4 @@
-"""Task 1: pairwise correlation of the eleven causal z-scored detectors on SPY/DIA.
-
-Answers Open Question 1 -- is the SLD mixed-state QFI channel redundant with the
-pure-state channels, or genuinely decorrelated? Reports the SLD row explicitly.
-Result and full matrix: see README.
+"""Task 1: correlation matrix of the causal z-scored detectors; is SLD redundant?
 
     python scripts/channel_correlations.py
 """

@@ -1,10 +1,5 @@
-"""End-to-end embedding: feature frame -> observable time series.
-
-v0 uses a single global fit of the scaler and PCA (offline). The paper's
-causal per-crisis preprocessing (fit only on pre-crisis rows) is implemented
-in scripts/causal_eval.py (Task 2); see README. Labelling this clearly avoids
-overclaiming the current results as causal.
-"""
+"""Feature frame -> observable series. Offline: scaler/PCA fit on all data.
+The causal version is scripts/causal_eval.py."""
 
 from __future__ import annotations
 
@@ -25,21 +20,7 @@ def embed_series(
     dim_a: int = 2,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Compute spectral entropy and reduced purity at every timestep.
-
-    Parameters
-    ----------
-    features : output of build_features.
-    n : Hilbert dimension (must be divisible by dim_a).
-    p : number of PCA components / operators.
-    dim_a : subsystem-A dimension for the purity bipartition.
-    seed : RNG seed for operator construction.
-
-    Returns
-    -------
-    DataFrame indexed like ``features`` with columns
-    ['spectral_entropy', 'reduced_purity'].
-    """
+    """Spectral entropy and reduced purity per row. ``n`` must be divisible by ``dim_a``."""
     X = StandardScaler().fit_transform(features.values)
     p_eff = min(p, X.shape[1])
     Xp = PCA(n_components=p_eff, random_state=seed).fit_transform(X)

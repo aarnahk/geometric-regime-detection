@@ -1,26 +1,7 @@
-"""Crisis window registry -- ONE definition, used by every script in the repo.
+"""The one crisis-window registry every script imports.
 
-WINDOW CONVENTION (decided before any result was computed; see README):
-Hammond's Table G.10 windows, extended by +/-10 TRADING days per his Sec. 4.1
-convention. Table G.10 gives windows at month granularity ("2020-02 to
-2020-04"); the extension pads each side by 10 rows of the trading calendar.
-
-This module exists because the convention was previously inconsistent: an
-earlier ad-hoc COVID window (2020-02-19 to 2020-04-30) sat inside G.10's
-2020-02..2020-04, while the 2022 and China windows matched G.10 *unextended*.
-Two conventions in one repo is worse than either one alone, so the definition
-now lives in exactly one place and every script imports it.
-
-The 15 windows below are POST-2005 (the span of our pinned price snapshot) and
-are verbatim from Table G.10 -- Hammond's own post-2005 null panel. They are
-not to be modified, tuned, or added to: choosing windows after seeing results
-is the forking path the honesty architecture exists to prevent.
-
-A knock-on benefit of the extension: the past-fit cutoff is computed from the
-EXTENDED window start, so the preprocessing fit now ends ~20 trading days
-before the nominal crisis month rather than ~10. That is comfortably clear of
-the longest rolling feature window (20 days), which strengthens the Gap 1
-argument rather than weakening it.
+Hammond Table G.10 (post-2005), padded +/-10 trading days (his Sec. 4.1).
+Fixed before any result; do not edit, tune, or add windows.
 """
 
 from __future__ import annotations
@@ -51,8 +32,7 @@ EXTEND_TRADING_DAYS = 10   # Hammond Sec. 4.1: pad each side by 10 trading days
 CUTOFF_BUFFER_DAYS = 10    # business days before window start to stop fitting
 MIN_PRECUTOFF_ROWS = 200   # skip a crisis with fewer past rows than this
 
-# The three crises carried over from the pre-panel work (Task 2 / null models),
-# now expressed in the G.10 +/-10 convention like everything else.
+# The three crises used before the full panel (Task 2, null models).
 LEGACY_THREE = ["2020 COVID", "2022 Rate Hikes", "2015 China Crash"]
 
 
@@ -73,13 +53,7 @@ def month_bounds(start_month: str, end_month: str) -> tuple[pd.Timestamp, pd.Tim
 
 def crisis_mask(index: pd.DatetimeIndex, start_month: str, end_month: str,
                 extend: int = EXTEND_TRADING_DAYS) -> np.ndarray:
-    """Boolean mask over ``index`` for a G.10 window extended by +/-``extend``.
-
-    ``index`` is the trading calendar (the feature-frame index), so extending by
-    positions in it is extension in TRADING days, which is what Hammond's
-    Sec. 4.1 convention means. Clipped at the ends of available data. Returns an
-    all-False mask if the window falls entirely outside ``index``.
-    """
+    """Mask for a G.10 window padded by ``extend`` trading days; all-False if outside ``index``."""
     lo, hi = month_bounds(start_month, end_month)
     core = np.asarray((index >= lo) & (index <= hi))
     out = np.zeros(len(index), dtype=bool)
@@ -93,13 +67,7 @@ def crisis_mask(index: pd.DatetimeIndex, start_month: str, end_month: str,
 def context(index: pd.DatetimeIndex, start_month: str, end_month: str,
             extend: int = EXTEND_TRADING_DAYS,
             buffer_days: int = CUTOFF_BUFFER_DAYS) -> dict:
-    """Everything a script needs for one crisis, derived once, in one place.
-
-    Returns the extended-window mask, its first/last dates, the past-fit cutoff
-    (``window_start - buffer_days`` business days), the pre-cutoff row mask, and
-    the pre-cutoff row count. Every script uses this so the window convention
-    and the cutoff rule cannot drift apart between them.
-    """
+    """Window mask, start/end dates, past-fit cutoff, and pre-cutoff mask/count for one crisis."""
     mask = crisis_mask(index, start_month, end_month, extend=extend)
     if not mask.any():
         return {"mask": mask, "n_window": 0, "n_pre": 0}

@@ -1,14 +1,6 @@
-"""Multi-crisis panel: the COUNT of crises where a channel clears its OWN
-per-crisis 95th-percentile null, across the 15 Table G.10 +/-10 windows.
+"""15-crisis panel: count of crises where each channel clears its own 95th-pct null.
 
-Causal past-fit preprocessing per crisis (as scripts/causal_eval.py), two nulls
-(random matched-length windows; one common circular shift), BH-FDR over the
-14-test family, block-bootstrap CIs on the (superseded) median, and realized vol
-as the positive control outside the family. The count replaced an earlier median
-headline that the control itself invalidated; at 15 crises the count's resolution
-tops out below what FDR needs, so all results are EXPLORATORY. Full methodology,
-the power ceiling, the persistence-asymmetry caveat, and why H1/H2 are VOID:
-see README.
+Exploratory only: 5 of 15 are needed for FDR, which no channel reaches.
 
     python scripts/multi_crisis_panel.py
 """
@@ -62,12 +54,7 @@ CI_LO, CI_HI = 2.5, 97.5
 
 
 # --------------------------------------------------------------------------
-# Fast Cohen's |d| for a contiguous (possibly wrapped) window.
-#
-# Every null here is "same series, different window placement," so all the
-# per-draw work reduces to two prefix sums. Building them over the DOUBLED
-# series makes a wrapped window contiguous, which is what lets the circular
-# shift use the identical code path as the random-window null.
+# Fast |d| via prefix sums over the doubled series (so wrapped windows work).
 # --------------------------------------------------------------------------
 
 def _prefix_sums(z: np.ndarray) -> tuple[np.ndarray, np.ndarray, float, float]:
@@ -98,15 +85,9 @@ def _window_abs_d(c1, c2, t1, t2, m_len, starts, L):
 
 def panel_null_tests(Z: np.ndarray, masks: np.ndarray,
                      n_draws: int = N_WINDOW_DRAWS, seed: int = SEED) -> dict:
-    """Both panel nulls for one channel: real median |d| vs. its own floor.
+    """Both nulls for one channel, ``Z``/``masks`` shaped (K, M).
 
-    ``Z`` is (K, M) -- crisis k's own causal z-scored series -- and ``masks`` is
-    (K, M) with crisis k's window. Each crisis window is contiguous in the
-    finite-trimmed series, so both nulls reduce to window placement and run off
-    the same prefix sums.
-
-    (a) random matched-length windows, per crisis INDEPENDENTLY (anti-conservative);
-    (b) one COMMON circular shift applied to all K series at once.
+    (a) random windows per crisis (anti-conservative); (b) one common circular shift.
     """
     K, M_len = Z.shape
     pre = [_prefix_sums(Z[k]) for k in range(K)]
@@ -157,13 +138,7 @@ def panel_null_tests(Z: np.ndarray, masks: np.ndarray,
 
 def count_statistic(real_per_crisis: np.ndarray, draws: np.ndarray,
                     pct: float = 95.0) -> dict:
-    """How many crises a channel clears its own per-crisis floor in.
-
-    ``draws`` is (K, n) of null |d| per crisis from ONE null family; both the
-    threshold and the null distribution of the count come from it (self-consistent).
-    Integer-coarse: under binomial(15, 0.05) attainable p are 0.171 (2), 0.036 (3),
-    0.0055 (4), 0.00065 (5).
-    """
+    """Crises cleared vs. each crisis's own floor; threshold and null both from ``draws`` (K, n)."""
     thresh = np.percentile(draws, pct, axis=1)
     count = int(np.sum(real_per_crisis > thresh))
     null_counts = (draws > thresh[:, None]).sum(axis=0)
@@ -177,12 +152,7 @@ def count_statistic(real_per_crisis: np.ndarray, draws: np.ndarray,
 
 
 def align_panel(panel: list[dict], channels: list[str]) -> tuple[dict, dict]:
-    """(Z, masks) per channel, trimmed to rows finite for EVERY crisis.
-
-    The causal z-score has a warm-up, and the SLD/Berry channels have their own
-    leading NaNs. Trimming to the common finite rows makes the circular shift
-    preserve the exact marginal and keeps each crisis window contiguous.
-    """
+    """(Z, masks) per channel, trimmed to rows finite for every crisis."""
     Zs, Ms = {}, {}
     for ch in channels:
         finite = np.ones(len(panel[0]["z"][ch]), dtype=bool)
@@ -200,20 +170,9 @@ def align_panel(panel: list[dict], channels: list[str]) -> tuple[dict, dict]:
 # --------------------------------------------------------------------------
 
 def politis_white_block_length(x: np.ndarray) -> tuple[int, bool]:
-    """(block length, search_saturated) for the circular block bootstrap.
+    """(block length, saturated) per Politis & White (2004): b = (2 G^2 / D_CB)^(1/3) n^(1/3).
 
-    Follows Politis & White (2004): pick the flat-top lag-window bandwidth M
-    from where the autocorrelation becomes negligible, then
-
-        b_opt = (2 G^2 / D_CB)^(1/3) n^(1/3),
-        G  = sum_k lambda(k/M) |k| R(k),
-        D_CB = (4/3) (sum_k lambda(k/M) R(k))^2
-
-    with lambda the flat-top window. Autocovariances R(k) enter G and D as a
-    ratio, so the result is scale-free. Returns ``search_saturated=True`` when
-    the autocorrelation never drops below the threshold inside the rule's own
-    search range -- that is not an error, but it means the block length is a
-    lower bound for that channel's persistence and we say so.
+    ``saturated`` means the search hit its limit, so the length is a lower bound.
     """
     x = np.asarray(x, dtype=float)
     x = x[~np.isnan(x)]
@@ -263,23 +222,10 @@ def politis_white_block_length(x: np.ndarray) -> tuple[int, bool]:
 
 def block_bootstrap_medians(Z: np.ndarray, masks: np.ndarray, b: int,
                             n_boot: int, rng) -> tuple[np.ndarray, dict]:
-    """Bootstrap distribution of the panel median |d| for one channel.
+    """Bootstrap of the panel median |d|: one block resample shared by all K crises.
 
-    ``Z`` is (K, M): crisis k's own causal z-scored series (they differ because
-    each crisis has its own past-fit preprocessing). ``masks`` is (K, M) with
-    crisis k's window.
-
-    Per replicate we draw ONE set of circular block start positions and apply
-    the SAME selection to all K series, with each crisis's labels carried along
-    by ``masks[k][sel]``. That keeps the K statistics dependent through their
-    shared data, which is how the real 15 are related -- resampling each crisis
-    on its own would understate the median's variance.
-
-    Because blocks are long relative to a short crisis window, a crisis can be
-    under-represented (or absent) in a replicate. Such a crisis is dropped from
-    that replicate's median and the frequency is reported. This widens the
-    interval, i.e. errs conservative, which is why it is kept rather than
-    patched around.
+    Shared resampling keeps the crises dependent. A crisis missing from a replicate
+    is dropped from it (conservative) and the rate is reported.
     """
     K, M = Z.shape
     n_blocks = int(np.ceil(M / b))

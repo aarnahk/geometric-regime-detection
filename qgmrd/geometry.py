@@ -1,20 +1,12 @@
-"""Quantum geometry of the QCML embedding (v2).
+"""Quantum geometry of the embedding.
 
-Implements the differential-geometric layer of the paper:
+``metric_pt`` / ``metric_fd`` : metric g_ab two independent ways (Eqs. 10, 3); must agree.
+``qfi_matrix``                : F_Q = 4g (Prop. 2).
+``qcrb_bounds``               : Cramer-Rao bounds Var(x_a) >= 1/4 [g^+]_aa.
+``berry_curvature_plaquette`` : gauge-invariant Berry curvature (Eq. 6).
+``curvature_gap_bound``       : Theorem 4 bound on |F_ab|.
 
-- metric_pt  : quantum metric g_ab via second-order perturbation theory
-               (paper Eq. 10), one eigendecomposition per point.
-- metric_fd  : the same metric via phase-aligned finite differences of the
-               ground state (paper Eq. 3). Independent computation path.
-- The two must agree: 4 g_ab = [F_Q]_ab (Proposition 2). qfi_matrix returns
-  the quantum Fisher information matrix as 4g.
-- qcrb_bounds: the quantum Cramer-Rao lower bounds Var(x_a) >= 1/4 [g^-1]_aa,
-               the estimation-theory reading of the metric.
-- berry_curvature_plaquette : gauge-invariant Wilson-loop Berry curvature
-               (paper Eq. 6), no phase fixing required.
-- curvature_gap_bound : the Theorem 4 upper bound |F_ab| <= 2||dH_a|| ||dH_b|| / gap^2.
-
-Conventions: dH_a = -(A_a - x_a I) for the error Hamiltonian (paper App. A).
+dH_a = -(A_a - x_a I) (paper App. A).
 """
 
 from __future__ import annotations
@@ -68,11 +60,9 @@ def _phase_align(psi_ref: np.ndarray, psi: np.ndarray) -> np.ndarray:
 
 
 def metric_fd(x: np.ndarray, ops: np.ndarray, eps: float = 1e-5) -> np.ndarray:
-    """Quantum metric via phase-aligned finite differences (Eq. 3).
+    """Quantum metric via phase-aligned finite differences (Eq. 3), independent of ``metric_pt``.
 
-    g_ab = Re <d_a psi|(1 - |psi><psi|)|d_b psi>, with each shifted ground
-    state phase-aligned to psi(x) before differencing. Independent of
-    metric_pt; their agreement is the Prop. 2 consistency check.
+    g_ab = Re <d_a psi|(1 - |psi><psi|)|d_b psi>
     """
     p = ops.shape[0]
     psi = _ground(x, ops)
@@ -94,20 +84,13 @@ def qfi_matrix(x: np.ndarray, ops: np.ndarray) -> np.ndarray:
 
 
 def qcrb_bounds(g: np.ndarray, rcond: float = 1e-10) -> np.ndarray:
-    """Quantum Cramer-Rao lower bounds: Var(x_a) >= 1/4 [g^+]_aa.
-
-    Uses the pseudo-inverse so rank-deficient metrics (common when the data
-    manifold has low intrinsic dimension) are handled gracefully.
-    """
+    """Quantum Cramer-Rao bounds Var(x_a) >= 1/4 [g^+]_aa; pseudo-inverse handles low rank."""
     g_inv = np.linalg.pinv(g, rcond=rcond, hermitian=True)
     return 0.25 * np.diag(g_inv)
 
 
 def qfi_log_pdet(x: np.ndarray, ops: np.ndarray, rcond: float = 1e-10) -> float:
-    """log pseudo-determinant of F_Q: total statistical volume (paper Sec. 5.2).
-
-    Spikes when many feature directions become simultaneously distinguishable.
-    """
+    """log pseudo-determinant of F_Q (paper Sec. 5.2)."""
     F = qfi_matrix(x, ops)
     evals = np.linalg.eigvalsh(F)
     pos = evals[evals > rcond * evals.max()] if evals.max() > 0 else evals[evals > 0]
@@ -119,14 +102,9 @@ def qfi_log_pdet(x: np.ndarray, ops: np.ndarray, rcond: float = 1e-10) -> float:
 def berry_curvature_plaquette(
     x: np.ndarray, ops: np.ndarray, a: int = 0, b: int = 1, eps: float = 1e-3
 ) -> float:
-    """Gauge-invariant plaquette (Wilson loop) Berry curvature F_ab (Eq. 6).
+    """Berry curvature F_ab from a Wilson loop over four plaquette corners (Eq. 6).
 
-    F_ab = -(1/eps^2) Im log( <p0|pa><pa|pab><pab|pb><pb|p0> )
-
-    where p0, pa, pab, pb are ground states at the four corners of the
-    plaquette x, x+eps e_a, x+eps e_a+eps e_b, x+eps e_b. The product of
-    overlaps is invariant under any per-corner phase, so no gauge fixing is
-    needed.
+    F_ab = -(1/eps^2) Im log(<p0|pa><pa|pab><pab|pb><pb|p0>); phase-invariant, no gauge fixing.
     """
     ea = np.zeros_like(x)
     eb = np.zeros_like(x)

@@ -1,11 +1,7 @@
-"""Geometric observables computable from a single eigendecomposition.
+"""Observables from one eigendecomposition.
 
-spectral_entropy : Shannon entropy of the normalized excitation spectrum
-                   (paper Eq. 7). High = disordered/crisis; low = ordered.
-reduced_purity   : purity tr(rho_A^2) of the reduced density matrix obtained
-                   by tracing out subsystem B (paper Eq. 9). Low purity =
-                   loss of factor separability, a crisis signature. Depends on
-                   the bipartition choice (the paper flags this explicitly).
+``spectral_entropy`` : entropy of the excitation spectrum (paper Eq. 7).
+``reduced_purity``   : tr(rho_A^2) after tracing out B (Eq. 9); depends on the bipartition.
 """
 
 from __future__ import annotations
@@ -29,12 +25,7 @@ def spectral_entropy(evals: np.ndarray) -> float:
 
 
 def reduced_purity(psi: np.ndarray, dim_a: int = 2) -> float:
-    """Purity tr(rho_A^2) of the reduced density matrix (paper Eq. 9).
-
-    Splits the n-dim state into subsystems A (dim ``dim_a``) and B (dim n/dim_a),
-    forms rho_A = tr_B |psi><psi|, and returns tr(rho_A^2) in (0, 1].
-    Purity 1 means the ground state factorizes across the cut.
-    """
+    """tr(rho_A^2) in (0, 1] for an A (``dim_a``) x B split (Eq. 9); 1 means the state factorizes."""
     psi = np.asarray(psi).ravel()
     n = psi.shape[0]
     if n % dim_a != 0:

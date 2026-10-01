@@ -1,15 +1,6 @@
-"""Causal false-alarm-rate (FAR) evaluation -- roadmap item 4.
+"""Deploy-once false-alarm-rate evaluation (Task 4). Pre-registered in FAR_PREREGISTRATION.md.
 
-Deploy-once: fit scaler/PCA/HMM and a per-channel threshold ONCE on the calm
-2005-02..2007-07 calibration block (zero crisis days), freeze, and run forward --
-false alarms/yr on calm days, detection + delay on the 15 crises. The alarm
-decision at day t uses only data <= t, so this is the repo's first real-time
-metric (it is NOT walk-forward -- there are no monthly refits).
-
-Every knob was pre-registered in FAR_PREREGISTRATION.md BEFORE this ran; the
-realized outcome (deploy-once is infeasible/inconclusive on detection, with a
-fixed-line separation residue) is that file's Sec. 10, and the reader-facing
-writeup is in the README.
+Fit and threshold once on the calm 2005-07 block, then run forward. Not walk-forward (no refits).
 
     python scripts/far_eval.py
 """
@@ -72,8 +63,7 @@ def event_far(z_segment: np.ndarray, tau: float, n_eval_days: int) -> float:
 # Calibrate tau on the block's calm z-values; higher tau -> fewer upcrossings.
 
 def calibrate_tau(z_block: np.ndarray, target_far: float) -> tuple[float, float, int]:
-    """(tau, achieved_block_far, target_count): tau from the block's z-values whose
-    upcrossing count is closest to target_far*block_years (ties -> higher tau)."""
+    """(tau, achieved_far, target_count): block z-value whose upcrossings best hit the target."""
     finite = z_block[~np.isnan(z_block)]
     n_eval = finite.size
     block_years = n_eval / TRADING_YEAR
@@ -95,8 +85,7 @@ def calibrate_tau(z_block: np.ndarray, target_far: float) -> tuple[float, float,
 
 def detect_and_delay(above: np.ndarray, masks: list[np.ndarray],
                      starts: list[int]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Per crisis: (detected, delay, early). Detected = fires on any in-window day;
-    delay = first in-window firing minus window start; early = firing at window start."""
+    """Per crisis: (detected, days from window start to first firing, already firing at start)."""
     K = len(masks)
     det = np.zeros(K, dtype=bool)
     delay = np.full(K, np.nan)
@@ -112,8 +101,7 @@ def detect_and_delay(above: np.ndarray, masks: list[np.ndarray],
 
 
 def chance_floor(above: np.ndarray, masks: list[np.ndarray]) -> np.ndarray:
-    """Null distribution of the detection count over all circular shifts 1..M-1
-    (masks fixed); inherits the channel's own persistence."""
+    """Detection count under every circular shift, masks fixed."""
     M = above.size
     shifts = np.arange(1, M)
     pos = above.astype(bool)
@@ -199,8 +187,7 @@ def main() -> None:
         starts_fwd[k] = int(np.flatnonzero(mk)[0]) if mk.any() else -1
     calm_fwd = forward & ~any_crisis
 
-    # a crisis is forward-evaluable iff its window lies in the deployed span
-    # (deploy-once keeps all 15: every G.10 window starts after the 2007 cutoff)
+    # evaluable iff its window is in the deployed span (all 15 are)
     evaluable = [bool((masks_full[k] & forward).any()) for k in range(K)]
 
     # =====================================================================

@@ -1,11 +1,6 @@
-"""Multi-asset panel (Task 3): does widening the instrument set make more crises
-visible? SPY/TLT/UUP/GLD, absorption-ratio aggregate, 14 crises (UUP's 2007-02
-inception drops the 2007 window).
+"""Task 3: SPY/TLT/UUP/GLD panel, 14 crises. Does widening make more crises visible?
 
-Same causal past-fit machinery, masks, nulls, and count statistic as the SPY/DIA
-panel; a per-asset realized-vol control counts a crisis visible if any asset
-clears its own floor. Result (a flat no-op on visibility; the TLT near-misses and
-the open control- vs. instrument-limited question): see README.
+A crisis is visible if any asset's realized-vol control clears its floor.
 
     python scripts/multiasset_panel.py
 """

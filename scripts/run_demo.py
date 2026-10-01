@@ -1,9 +1,6 @@
-"""Run the v0 pipeline end-to-end on synthetic data and print a results table.
+"""Synthetic smoke run of the basic pipeline.
 
-    python -m scripts.run_demo          (from the repo root, with the package installed)
-    python scripts/run_demo.py          (if running the file directly)
-
-Swap ``synthetic_prices`` for ``load_yfinance`` to run on real SPY/DIA.
+    python scripts/run_demo.py
 """
 
 from __future__ import annotations
