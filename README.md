@@ -30,6 +30,7 @@ claims prediction: these are contemporaneous *detection* observables.
 - **A third, non-circular control narrows this to ~3x.** `trailing_return_126d` (bounded memory, unlike drawdown's peak-tracking) matches reduced purity's threshold: real progress, though still short of 2022's actual ≈14%.
 - **SLD does not beat classical baselines built to mimic it.** Four channels, from raw-feature classical distances to the exact classical part of quantum Fisher information, all land in the same statistical range as SLD. A synthetic check shows the quantum coherence term can matter in principle, just not here.
 - **Drawdown's weaker threshold traces to what it measures, not just autocorrelation.** It tracks the worst point reached in a window, not the net outcome, so ordinary dips that fully recover still count. Trailing return tracks net decline much more tightly (r = 0.79 vs. 0.53 at 2022's window length), giving it a cleaner null.
+- **A powered null for volatility forecasting.** Swapping the 15-event count for a daily target (next-month SPY volatility, about 4,100 out-of-sample days) gives the harness real power: the leverage control beats the standard HAR forecast at R²_oos = +5.1%, p < 0.0001. Against that same bar, no geometric channel adds anything (best R²_oos = +0.4%, all q ≥ 0.37). Unlike the panel, this null is not a power problem. See [Volatility forecasting](#volatility-forecasting).
 
 ## Method
 
@@ -582,6 +583,47 @@ pipeline detects where fixed-line signal exists; the geometric channels don't
 supply it. A rolling / periodically-recalibrated-threshold FAR would plausibly fix
 the non-transfer but is a **separate experiment needing its own pre-registration**.
 
+### Volatility forecasting, a powered null (`python scripts/forecast_eval.py`) {#volatility-forecasting}
+
+Pre-registered in `FORECAST_PREREGISTRATION.md`, committed before the script
+existed. The question: does adding today's channel value to a standard
+volatility forecast make next month's forecast more accurate, out of sample?
+
+- **Target:** log mean squared SPY return over the next 22 trading days (5 days
+  secondary).
+- **Benchmark:** HAR (yesterday's, last week's, and last month's squared returns).
+- **Channels:** causal z-score of each channel. The embedding is refit once a
+  year on past rows only, with PCA signs aligned between refits.
+- **Protocol:** expanding-window OLS refit every 22 days from 2010. Training rows
+  need their whole target window observed before the refit date.
+- **Test:** Clark-West (the right test for nested models), Newey-West lag h,
+  BH-FDR over the 6 geometric channels.
+
+| h = 22 (primary) | R²_oos vs. HAR | Clark-West p | q |
+|---|---|---|---|
+| **leverage (control)** | **+0.0507** | **< 0.0001** | |
+| berry_phase_rate | +0.0043 | 0.141 | 0.369 |
+| qfi_logdet | −0.0004 | 0.184 | 0.369 |
+| sld_qfi_w20 | −0.0045 | 0.181 | 0.369 |
+| ground_energy_E0 | −0.0013 | 0.261 | 0.392 |
+| reduced_purity | −0.0013 | 0.347 | 0.416 |
+| spectral_entropy | −0.0125 | 0.699 | 0.699 |
+
+**The control passes, so the null is informative.** That is the difference from
+the crisis panel, where the control itself could not reach the bar. No channel
+passes. The SLD comparators do no better (pop-Fisher R²_oos +0.0015, Bures +0.0045).
+At h = 5 the classical distances (Frobenius, Bures, MMD) edge out every geometric
+channel, which is the same ordering the SLD baselines section found.
+
+A synthetic check confirms the plumbing. Over 200 pure-noise regressors, mean
+R²_oos is −0.0004 and 4% reach p < 0.05 (nominal 5%). A regressor that peeks at
+the target scores R²_oos = 1.
+
+Scope: this is a forecasting result, separate from the detection claims above.
+A null here says the channels carry no volatility information beyond recent
+volatility itself. That is unsurprising, since `vol5` and `vol20` are among the
+inputs, and the pre-registration said so before the run.
+
 ## Honest scope
 
 - Operators are **fixed random Hermitian** (paper-endorsed for detection), not
@@ -715,6 +757,10 @@ multi-asset panel runs 14 crises, not 15.
   reached, not the net outcome, so ordinary choppy dips that fully recover
   still inflate its null floor. See ["A third control that isn't
   circular"](#a-third-control-non-circularly-matching-puritys-threshold).
+- **v6a, DONE.** Volatility forecasting against HAR, pre-registered. The
+  leverage control passes (R²_oos +5.1%); no geometric channel adds anything
+  (all q ≥ 0.37). The first null in this project that is not a power problem.
+  See [Volatility forecasting](#volatility-forecasting).
 - **v6, next, power still the binding constraint** (more crises won't help; the
   count saturates at 15): (i) **multi-asset widening**: raises how many crises
   *exist* to detect; (ii) **FAR / expanding-window**, closes Gap 2. Pre-registration
@@ -747,6 +793,7 @@ scripts/
   diagnostics.py          positive controls + bug checks; statistic provenance
   multiasset_panel.py     Task 3, multi-asset visibility panel
   far_eval.py             Task 4, deploy-once false-alarm-rate evaluation
+  forecast_eval.py        v6a, volatility forecasting vs. HAR (pre-registered)
 tests/
   test_smoke.py  test_geometry.py  test_sld.py
 ```
